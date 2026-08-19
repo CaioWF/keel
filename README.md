@@ -76,6 +76,37 @@ you're running from:
 bash /path/to/keel/bootstrap.sh --status
 ```
 
+`--status` reads that manifest — it reports what was recorded at install time. To check whether
+the installation still *works*, ask the doctor:
+
+```bash
+bash /path/to/keel/bootstrap.sh --doctor        # report
+bash /path/to/keel/bootstrap.sh --doctor --fix  # repair what keel can repair, then re-check
+```
+
+It looks at the live tree: hooks that lost their executable bit (they stop firing without a word),
+invalid `settings.json` (Claude Code drops every hook in the file), gates missing from
+`.specify/gates/`, packs that disagree with the manifest, a stale `.specify/trivial` marker holding
+the phase gate open, and malformed `<!-- BEGIN:keel:… -->` blocks. It exits 1 while anything still
+fails, so CI can call it. `--fix` only touches findings keel owns the answer to — a corrupt marker
+block is left for a human ([packaging and release](docs/design-notes/packaging-and-release.md)).
+
+## Releasing keel
+
+`VERSION` is the source of truth and `CHANGELOG.md` holds the notes. Bump the version in a normal
+commit, write its `## [X.Y.Z]` section, then:
+
+```bash
+scripts/release.sh --dry-run   # every preflight check, notes printed, nothing changed
+scripts/release.sh             # tag, push, GitHub release
+scripts/release.sh notes 0.2.0 # just print one version's notes
+```
+
+The published notes are that changelog section verbatim, so the two cannot drift. Preflight
+refuses a non-semver version, a missing section, a branch other than `main`, a dirty tree, an
+existing tag, a red suite or a red gate. `gh` is optional: without it the tag is still pushed and
+the notes are printed to paste.
+
 ## The SDD flow
 
 ```
