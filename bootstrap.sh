@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 SELF="$(cd "$(dirname "$0")" && pwd)"
-TARGET="$PWD"; FORCE=0; AGENTS=""; PACKS=""; STATUS=0; CONFIGURE=0
+TARGET="$PWD"; FORCE=0; AGENTS=""; PACKS=""; STATUS=0; CONFIGURE=0; DOCTOR=0; DOCTOR_FIX=0
 ALL_EXTRA="codex,cursor,copilot,gemini,windsurf"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -11,6 +11,8 @@ while [ $# -gt 0 ]; do
     --agent=*) AGENTS="${1#--agent=}"; shift ;;
     --pack=*) PACKS="${1#--pack=}"; shift ;;
     --status) STATUS=1; shift ;;
+    --doctor) DOCTOR=1; shift ;;
+    --fix) DOCTOR_FIX=1; shift ;;
     --configure) CONFIGURE=1; shift ;;
     *) echo "[keel] unknown arg: $1" >&2; exit 2 ;;
   esac
@@ -33,6 +35,20 @@ KEEL_COMMIT="$(git -C "$SELF" rev-parse --short HEAD 2>/dev/null || echo "unknow
 if [ "$STATUS" -eq 1 ]; then
   node "$SELF/lib/keel-status.mjs" --dir "$TARGET" --source-version "$KEEL_VERSION" --source-commit "$KEEL_COMMIT"
   exit $?
+fi
+
+# --doctor: check the live installation (hook bits, gates, packs, markers) rather than the
+# manifest --status reads. Repairs only with --fix, and only the findings that have one.
+if [ "$DOCTOR" -eq 1 ]; then
+  DOC_ARGS=(--dir "$TARGET" --self "$SELF")
+  [ "$DOCTOR_FIX" -eq 1 ] && DOC_ARGS+=(--fix)
+  node "$SELF/lib/keel-doctor.mjs" "${DOC_ARGS[@]}"
+  exit $?
+fi
+
+# --fix outside --doctor is a typo for something destructive-sounding; refuse rather than install.
+if [ "$DOCTOR_FIX" -eq 1 ]; then
+  echo "[keel] --fix only applies to --doctor" >&2; exit 2
 fi
 
 # --configure: interactive pack/agent selection. Its own command on purpose — the
