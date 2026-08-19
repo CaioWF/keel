@@ -132,6 +132,16 @@ a ledger file, not only in todos.
   the same message as your other bookkeeping:
   `Task N: complete (tree <base7>..<head7>, review clean)` — using the
   `write-tree` SHAs, since there are no commits to cite.
+- Implementers append to the same file, one line, while they are still
+  running: `Task N: FINDING — <what is wrong, and whose work it affects>`.
+  That is the only channel a dispatched implementer has before its report
+  exists, so read the ledger between batches, not only when resuming. A
+  FINDING that invalidates a queued task's premise is a reason to re-plan
+  that task before dispatching it, not after it fails.
+- Pass the ledger path to implementers **absolute**. Inside a worktree
+  `.git` is a file, not a directory, and implementers never run git, so a
+  relative `.git/sdd/<feature>/progress.md` resolves for the controller and
+  nowhere else.
 - The ledger is your recovery map: the tree SHAs it names are real git
   objects even when your context no longer remembers creating them. After
   compaction, trust the ledger over your own recollection (tree objects are

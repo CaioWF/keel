@@ -74,13 +74,24 @@ step fans out. Per batch:
    dispatch carries `isolation: "worktree"` (its own worktree — see
    `using-git-worktrees`), the task's model per `## Model Selection`, and its declared
    scope as a hard constraint: *"write ONLY files matching `<scope globs>`; touch
-   nothing outside it."* Implementers still NEVER run git and NEVER commit.
+   nothing outside it."* Pass the ledger as an **absolute** path (`[LEDGER_FILE]` in
+   the prompt template) so an implementer that finds something invalidating can say so
+   mid-flight instead of at the end. Implementers still NEVER run git and NEVER commit,
+   and they never dispatch subagents of their own — one generation deep, always.
+   Read the ledger between batches: a `FINDING` line is the only way a sibling's
+   discovery reaches you before its report does, and it may change the next batch.
 4. **Merge back.** As each implementer returns, verify it stayed in scope: run
    `node .specify/gates/validate-parallel-scope.mjs check "<its scope globs>" <changed
    files>` — any file outside scope is a failed task (send it back; an out-of-scope
-   write could collide with a sibling). Then bring each isolated worktree's changes
-   into the main tree. Because scopes are disjoint, applying the worktrees in any
-   order is conflict-free.
+   write could collide with a sibling). **A scope violation is corrupt partition data,
+   not just a failed task.** Before re-dispatching, decide which side was wrong and fix
+   it: widen the task's `[scope: …]` in `tasks.md` if the work legitimately needs those
+   files, or leave the scope and tell the implementer the files are out of bounds if it
+   wandered. Re-run the partition afterwards — a widened scope may no longer be disjoint
+   from a sibling's, and the batch has to be regrouped before anything is re-dispatched.
+   Skipping this hands the same wrong scope back out on the retry. Then bring each
+   isolated worktree's changes into the main tree. Because scopes are disjoint, applying
+   the worktrees in any order is conflict-free.
 5. **Snapshot HEAD, review each task.** After merge-back, `git add -A && git
    write-tree` → `BATCH_HEAD`. Review each task on its own slice —
    `git diff BATCH_BASE BATCH_HEAD -- <that task's scope>` — using the normal
