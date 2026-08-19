@@ -9,6 +9,11 @@ the laziness ladder, no commits, code organization). Those already reach the
 subagent through `CLAUDE.md`, and repeating them here in slightly different words
 is how the two drift apart.
 
+Fill `[LEDGER_FILE]` with an **absolute** path to `.git/sdd/<feature>/progress.md`.
+A worktree-isolated implementer cannot derive it: inside a worktree `.git` is a
+file rather than a directory, and implementers never run git, so the relative
+path the controller uses does not resolve for them.
+
 ```
 Subagent (general-purpose):
   description: "Implement Task N: [task name]"
@@ -52,6 +57,27 @@ Subagent (general-purpose):
     Follow the plan's file structure. If a file you're creating grows past
     what the plan intended, report it rather than splitting on your own; if a
     file you're modifying is already tangled, note it as a concern.
+
+    Implement this task yourself. Do not dispatch subagents of your own — a
+    second generation inside your worktree writes files nobody is tracking
+    and reports to nobody the controller can read. If the task is too large
+    to do alone, that is a BLOCKED report, not a fan-out.
+
+    ## Reporting Early
+
+    Your report lands when you finish, which is too late for one case: you
+    found something that changes what a sibling implementer or the controller
+    should do NEXT. The interface you were handed does not exist, an
+    assumption the plan shares across tasks is wrong, the schema differs from
+    `plan.md`. When that happens, append one line to the ledger at
+    [LEDGER_FILE] right away, then carry on working:
+
+    `Task N: FINDING — [what is wrong, and whose work it affects]`
+
+    Append only, one line, no rewriting what is already in the file — a
+    sibling may be appending to it at the same moment. This channel is for a
+    finding that invalidates someone else's premise; ordinary progress is not
+    a finding and belongs in your report.
 
     ## Reporting Status
 

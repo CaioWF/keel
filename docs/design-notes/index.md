@@ -12,6 +12,7 @@
 * [OKF adoption](okf-adoption.md) - How keel adopts the Open Knowledge Format — the tooling map and why cross-links are relative markdown, not wiki-links or absolute
 * [Over-constraint audit](over-constraint-audit.md) - Where keel's own scaffolding capped the ceiling instead of raising the floor — the measured trivial-change contradiction, the declared path that fixes it, and the de-duplication that followed
 * [Parallel activation policy](parallel-activation-policy.md) - Why dispatch-parallel almost never fired even though the partition gate worked, and the three prose changes that moved the default from serial to parallel
+* [Parallel feedback loop](parallel-feedback-loop.md) - The three channels a dispatched implementer was missing — mid-flight findings, scope correction back into tasks.md, and a depth cap — and why none of them needed new machinery
 * [Parallel work visibility](parallel-work-visibility.md) - Why keel-watch renders repo state instead of tailing agent logs, and why the tmux layout is a thin wrapper over a renderer that works without it
 * [Prose slop-guard](prose-slop-guard.md) - Why keel scans written prose for AI-writing tells with an advisory PostToolUse hook, why em-dash is not a rule, and why it warns instead of blocking
 * [Ship-pack scoping](ship-pack-scoping.md) - Scope analysis for a ship pack covering post-integration lifecycle, including observability-and-instrumentation (included) and contract-deprecation (deferred)
