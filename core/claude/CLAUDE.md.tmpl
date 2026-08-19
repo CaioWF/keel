@@ -23,7 +23,9 @@ Two **once-per-project** layers are written before the chain and referenced by i
 
 Each feature carries a **verification contract** (`specs/<feature>/contract.md`, written by `tasks-writer`): the environment to bring up, and per `AC-N` the proof, the command, the observable, and a status that `evaluator` stamps. See `docs/design-notes/verification-contract.md`.
 
-`implement-and-evaluate` is the execution loop, and `implement-feature` is its child rather than a step before it. It picks inline vs dispatch vs dispatch-parallel per feature — its `## Mode Selection` and `docs/design-notes/execution-mode-routing.md` own that decision. `implement-autonomously` is an **opt-in** swap-in for unattended runs, never the default and never an extra step; the skill carries its own budget and stop conditions.
+`implement-and-evaluate` is the execution loop, and `implement-feature` is its child rather than a step before it. It picks inline vs dispatch vs dispatch-parallel **per batch** — its `## Mode Selection` and `docs/design-notes/execution-mode-routing.md` own that decision.
+
+**Parallel is the default whenever the partition proves it.** A batch of 2+ tasks with pairwise-disjoint `[scope: …]` runs concurrently, one worktree each; a task waits only when it consumes the output of the one before it. Serial needs a stated reason, and the reason is coupling, never task count. Re-run `validate-parallel-scope.mjs partition` before every batch, not once per feature. `implement-autonomously` is an **opt-in** swap-in for unattended runs, never the default and never an extra step; the skill carries its own budget and stop conditions.
 
 When processing review feedback (from the user, a human reviewer, or the `review-and-simplify` lenses), follow `receiving-code-review`: verify before implementing, push back with technical reasoning when a suggestion is wrong, never performative agreement. After the approved commit(s), `finishing-a-development-branch` presents the integrate options and handles worktree cleanup.
 
