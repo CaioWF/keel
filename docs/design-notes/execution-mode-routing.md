@@ -35,12 +35,12 @@ desta nota ("escolher o modo uma vez, antes do loop, a partir de ≥3 tasks"):
 
 | Sinal | Modo | Como roda cada task |
 |---|---|---|
-| ≥2 tasks com `[scope: …]` declarado e **disjunto par-a-par** | **dispatch-parallel** | mesmo skill em modo batch — tasks disjuntas rodam concorrentes, cada uma em worktree próprio (`isolation: "worktree"`), merge-back por batch |
+| ≥2 tasks com `[scope: …]` declarado e **disjunto par-a-par** | **dispatch-parallel** | mesmo skill, pool rolante — tasks disjuntas rodam concorrentes, cada uma em worktree próprio (`isolation: "worktree"`), merge-back quando cada uma assenta |
 | ≥2 tasks, scopes sobrepostos ou não declarados | **dispatch** | delega a `subagent-driven-development` — snapshot + brief + implementer subagent, um por vez + Model Selection |
 | 1 task restante, **ou** tightly-coupled (mesmo estado/arquivos) | **inline** | `implement-feature` como Skill, modelo da sessão; `fix-runner` inline |
 
 Racional: dispatch tem overhead real (snapshot de árvore, brief-file, round-trip, re-integração);
-o variante paralelo soma setup de worktree + merge-back por batch. Compensa quando há
+o variante paralelo soma setup de worktree + merge-back por task. Compensa quando há
 paralelismo/volume que polui contexto; não compensa em feature curta ou acoplada, onde o inline
 é mais barato em wall-clock e contexto.
 
@@ -65,8 +65,13 @@ compartilhado, não o paralelismo em si.
 
 Merge-back é conflict-free **por construção**: scopes disjuntos ⟹ os diffs de cada worktree tocam
 arquivos distintos ⟹ aplicar em qualquer ordem não colide. O modelo de review por tree-snapshot
-sobrevive: um `BATCH_BASE` antes do batch, um `BATCH_HEAD` depois do merge-back, e cada task é
-revisada na sua fatia (`git diff BATCH_BASE BATCH_HEAD -- <scope>`).
+sobrevive: `BASE` antes, `HEAD` depois do merge-back daquela task, e a review roda na fatia dela
+(`git diff BASE HEAD -- <scope>`).
+
+A execução em si não é mais por batch fixo: o modo `next` do mesmo gate entrega **uma** task por
+vez, dada a lista do que está em voo, e o `HEAD` de cada merge vira o `BASE` do próximo — ver
+[pool rolante](rolling-pool.md). A partição continua sendo a visão que decide o MODO; o pool é o
+que executa.
 
 Por que os dois juntos e não um só: partição sozinha (mesmo worktree) protege os *arquivos-fonte*
 se a declaração estiver certa, mas build/test concorrentes no mesmo diretório ainda colidem
@@ -107,4 +112,5 @@ duplicar lógica num wrapper de agent. Trade-off aceito: enforcement por prompt,
 ## Relacionado
 
 - [Keel Core Scaffolder](../plans/2026-06-17-keel-core.md) — o plano que implementa este roteamento de modos de execução
+- [Pool rolante](rolling-pool.md) — por que a barreira de batch morreu e o que `next` garante
 - [Política de ativação paralela](parallel-activation-policy.md) — por que o gatilho caiu para ≥2 e passou a ser reavaliado por batch

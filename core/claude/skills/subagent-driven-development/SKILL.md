@@ -49,58 +49,65 @@ review works compared to a commit-per-task workflow:
   milestone's starting tree snapshot against the last task's tree snapshot
   — still no commits involved.
 
-## Parallel batch execution (dispatch-parallel)
+## Parallel execution (dispatch-parallel)
 
 When `implement-and-evaluate` selects **dispatch-parallel** — 2+ tasks whose declared
-`[scope: …]` globs are pairwise-disjoint — that batch runs concurrently; otherwise this
+`[scope: …]` globs are pairwise-disjoint — those tasks run concurrently; otherwise this
 skill runs one implementer at a time. Disjoint scopes are what make concurrency safe: no
 two implementers can write the same file, so there is no clobber and the merge-back is
 conflict-free by construction.
 
-The per-task loop (snapshot → dispatch → review) is unchanged; only the dispatch
-step fans out. Per batch:
+Concurrent work runs as a **rolling pool, not as fixed batches**. A batch is a barrier: a
+task that finishes early sits idle until the slowest sibling in its batch is merged and
+reviewed. The pool replaces the barrier with a slot — when one task settles, the next
+eligible task starts right away. The per-task loop (snapshot → dispatch → review) is
+unchanged; only the dispatch step overlaps.
 
-1. **Partition, once per batch.** Run `node .specify/gates/validate-parallel-scope.mjs partition
-   specs/<feature>/tasks.md`. It groups the unchecked tasks into batches where every
-   task's scope is disjoint from the others in its batch; tasks with absent or broad
-   scope land in a batch of one (they run alone, exactly as sequential dispatch). Take
-   the next batch it reports. Re-run it before every batch rather than reusing the first
-   grouping — the tasks just checked off leave the calculation, so the remaining ones can
-   regroup into a batch that was not available at the start.
-2. **Snapshot BASE.** `git add -A && git write-tree` → `BATCH_BASE`, exactly as the
-   No-Commit Rule describes. One base for the whole batch.
-3. **Dispatch concurrently.** Extract each task's brief file, then issue all the
-   batch's implementer dispatches **in one response** so they run in parallel. Each
-   dispatch carries `isolation: "worktree"` (its own worktree — see
-   `using-git-worktrees`), the task's model per `## Model Selection`, and its declared
-   scope as a hard constraint: *"write ONLY files matching `<scope globs>`; touch
-   nothing outside it."* Pass the ledger as an **absolute** path (`[LEDGER_FILE]` in
-   the prompt template) so an implementer that finds something invalidating can say so
-   mid-flight instead of at the end. Implementers still NEVER run git and NEVER commit,
-   and they never dispatch subagents of their own — one generation deep, always.
-   Read the ledger between batches: a `FINDING` line is the only way a sibling's
-   discovery reaches you before its report does, and it may change the next batch.
-4. **Merge back.** As each implementer returns, verify it stayed in scope: run
+1. **See the shape.** Run `node .specify/gates/validate-parallel-scope.mjs partition
+   specs/<feature>/tasks.md`. It groups the unchecked tasks into batches where every task's
+   scope is disjoint from the others in its batch; tasks with absent or broad scope land in
+   a batch of one. This is the visible input to the mode decision and to what you announce —
+   the pool, not the batch list, is what you then execute.
+2. **Snapshot BASE.** `git add -A && git write-tree` → `BASE`, exactly as the No-Commit
+   Rule describes.
+3. **Fill the pool.** Ask which task may start, naming everything already running:
+   `node .specify/gates/validate-parallel-scope.mjs next specs/<feature>/tasks.md
+   --in-flight "Task 1, Task 3"`. It answers `START` for exactly one task or `WAIT` with the
+   reason (scope overlap, pool full, broad scope needing an empty pool). Dispatch each
+   `START` and ask again until the answer is `WAIT`; issue dispatches made in the same round
+   **in one response** so they run in parallel. Each dispatch carries `isolation: "worktree"`
+   (its own worktree — see `using-git-worktrees`), the task's model per `## Model Selection`,
+   the ledger as an **absolute** path (`[LEDGER_FILE]` in the prompt template), and its
+   declared scope as a hard constraint: *"write ONLY files matching `<scope globs>`; touch
+   nothing outside it."* Implementers still NEVER run git and NEVER commit, and
+   they never dispatch subagents of their own — one generation deep, always.
+   The frontier is never skipped: `next` only ever offers the first task that is neither
+   checked off nor in flight, so file order still governs what starts and a task that
+   consumes an earlier task's output cannot overtake it.
+   The pool removes waiting, not ordering.
+4. **Settle one task at a time.** As each implementer returns, verify it stayed in scope:
    `node .specify/gates/validate-parallel-scope.mjs check "<its scope globs>" <changed
-   files>` — any file outside scope is a failed task (send it back; an out-of-scope
-   write could collide with a sibling). **A scope violation is corrupt partition data,
-   not just a failed task.** Before re-dispatching, decide which side was wrong and fix
-   it: widen the task's `[scope: …]` in `tasks.md` if the work legitimately needs those
-   files, or leave the scope and tell the implementer the files are out of bounds if it
-   wandered. Re-run the partition afterwards — a widened scope may no longer be disjoint
-   from a sibling's, and the batch has to be regrouped before anything is re-dispatched.
-   Skipping this hands the same wrong scope back out on the retry. Then bring each
-   isolated worktree's changes into the main tree. Because scopes are disjoint, applying
-   the worktrees in any order is conflict-free.
-5. **Snapshot HEAD, review each task.** After merge-back, `git add -A && git
-   write-tree` → `BATCH_HEAD`. Review each task on its own slice —
-   `git diff BATCH_BASE BATCH_HEAD -- <that task's scope>` — using the normal
-   task-reviewer prompt; the diffs are disjoint, so each review sees only its task.
-   Run the fix loop per task as usual. `BATCH_HEAD` becomes the next batch's `BASE`.
+   files>` — any file outside scope is a failed task (send it back; an out-of-scope write
+   could collide with a sibling). **A scope violation is corrupt partition data, not just a
+   failed task.** Before re-dispatching, decide which side was wrong and fix it: widen the
+   task's `[scope: …]` in `tasks.md` if the work legitimately needs those files, or leave the
+   scope and tell the implementer the files are out of bounds if it wandered. A widened scope
+   may now overlap something in flight, so the next `next` call is what decides when the
+   retry may start — never re-dispatch it straight back into the pool. Skipping this hands
+   the same wrong scope back out on the retry.
+   For a task that passed: bring its worktree's changes into the main tree, then `git add -A
+   && git write-tree` → `HEAD`. Because merge-backs are serialized here and scopes are
+   disjoint, `git diff BASE HEAD -- <that task's scope>` is exactly that task's work — review
+   it with the normal task-reviewer prompt and run the fix loop as usual. Tick its checkbox,
+   let `HEAD` become the next `BASE`, and go back to step 3 with one more free slot.
+5. **Read the ledger whenever a task settles**, not only when resuming: a `FINDING` line is
+   the only way a sibling's discovery reaches you before its report does, and it may change
+   what the pool should start next — or mean a queued task needs re-planning before it is
+   dispatched at all.
 
-The final whole-branch review is unchanged: it diffs the milestone's first `BASE`
-against the last batch's `HEAD`. If a batch has only one member, this is identical to
-sequential dispatch — no worktree, no fan-out.
+The final whole-branch review is unchanged: it diffs the milestone's first `BASE` against the
+last `HEAD`. With one task in flight at a time, this is identical to sequential dispatch — no
+worktree, no fan-out.
 
 ## When to Use
 

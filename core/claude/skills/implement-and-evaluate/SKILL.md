@@ -17,7 +17,7 @@ The mode is a property of the **batch**, not of the feature. Choose it before ev
 
 | Signal | Mode | How each task runs |
 |---|---|---|
-| ≥2 tasks with declared, **pairwise-disjoint** `[scope: …]` (the partition reports a batch larger than one) | **dispatch-parallel** | delegate to `subagent-driven-development` in parallel-batch mode — disjoint tasks run concurrently, each in its own worktree (`isolation: "worktree"`), merged back per batch |
+| ≥2 tasks with declared, **pairwise-disjoint** `[scope: …]` (the partition reports a batch larger than one) | **dispatch-parallel** | delegate to `subagent-driven-development`, which runs the disjoint tasks concurrently as a rolling pool — each in its own worktree (`isolation: "worktree"`), merged back as it settles rather than at a batch barrier |
 | ≥2 tasks, scopes overlap or undeclared | **dispatch** | delegate the whole task loop to `subagent-driven-development` — fresh implementer subagent per task, one at a time, tree snapshots, per-role model routing |
 | 1 task left, **or** tightly-coupled (tasks share state / touch the same files) | **inline** | invoke `implement-feature` as a Skill (session model); `fix-runner` inline |
 

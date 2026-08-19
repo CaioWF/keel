@@ -135,9 +135,9 @@ a ledger file, not only in todos.
 - Implementers append to the same file, one line, while they are still
   running: `Task N: FINDING — <what is wrong, and whose work it affects>`.
   That is the only channel a dispatched implementer has before its report
-  exists, so read the ledger between batches, not only when resuming. A
-  FINDING that invalidates a queued task's premise is a reason to re-plan
-  that task before dispatching it, not after it fails.
+  exists, so read the ledger whenever a task settles, not only when
+  resuming. A FINDING that invalidates a queued task's premise is a reason
+  to re-plan that task before the pool starts it, not after it fails.
 - Pass the ledger path to implementers **absolute**. Inside a worktree
   `.git` is a file, not a directory, and implementers never run git, so a
   relative `.git/sdd/<feature>/progress.md` resolves for the controller and
