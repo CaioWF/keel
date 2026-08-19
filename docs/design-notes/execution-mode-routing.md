@@ -28,14 +28,16 @@ sessão (ex.: Opus), contrariando o próprio doc do projeto.
 
 ## A decisão: modo por forma da feature
 
-`implement-and-evaluate` escolhe o modo **uma vez**, antes do loop, lendo `tasks.md` (contagem
-e independência de tasks) + `plan.md` (acoplamento):
+`implement-and-evaluate` escolhe o modo lendo a partição sobre as tasks ainda não marcadas +
+`plan.md` (acoplamento). Os limiares e o default estão em
+[política de ativação paralela](parallel-activation-policy.md), que substitui a regra original
+desta nota ("escolher o modo uma vez, antes do loop, a partir de ≥3 tasks"):
 
 | Sinal | Modo | Como roda cada task |
 |---|---|---|
-| ≤2 tasks, **ou** tightly-coupled (mesmo estado/arquivos) | **inline** | `implement-feature` como Skill, modelo da sessão; `fix-runner` inline |
-| ≥3 tasks independentes, scopes sobrepostos ou não declarados | **dispatch** | delega a `subagent-driven-development` — snapshot + brief + implementer subagent, um por vez + Model Selection |
-| ≥3 tasks independentes com `[scope: …]` declarado e **disjunto par-a-par** | **dispatch-parallel** | mesmo skill em modo batch — tasks disjuntas rodam concorrentes, cada uma em worktree próprio (`isolation: "worktree"`), merge-back por batch |
+| ≥2 tasks com `[scope: …]` declarado e **disjunto par-a-par** | **dispatch-parallel** | mesmo skill em modo batch — tasks disjuntas rodam concorrentes, cada uma em worktree próprio (`isolation: "worktree"`), merge-back por batch |
+| ≥2 tasks, scopes sobrepostos ou não declarados | **dispatch** | delega a `subagent-driven-development` — snapshot + brief + implementer subagent, um por vez + Model Selection |
+| 1 task restante, **ou** tightly-coupled (mesmo estado/arquivos) | **inline** | `implement-feature` como Skill, modelo da sessão; `fix-runner` inline |
 
 Racional: dispatch tem overhead real (snapshot de árvore, brief-file, round-trip, re-integração);
 o variante paralelo soma setup de worktree + merge-back por batch. Compensa quando há
@@ -75,8 +77,8 @@ worktree garante o isolamento de **runtime**, e a interseção vazia torna a int
 
 ## Os pontos de inserção (onde a decisão foi plugada)
 
-1. **Declaração dos dois modos** — bloco `## Mode Selection` no topo de
-   `implement-and-evaluate/SKILL.md`, antes do loop. É o pai da decisão.
+1. **Declaração dos modos** — bloco `## Mode Selection` no topo de
+   `implement-and-evaluate/SKILL.md`. É o pai da decisão, tomada por batch.
 2. **Sinal de decisão** — a regra da tabela acima, codificada nesse bloco (fonte: `tasks.md` +
    `plan.md`).
 3. **Ligar o track órfão** — step 2a de `implement-and-evaluate` passa a bifurcar: inline invoca
@@ -105,3 +107,4 @@ duplicar lógica num wrapper de agent. Trade-off aceito: enforcement por prompt,
 ## Relacionado
 
 - [Keel Core Scaffolder](../plans/2026-06-17-keel-core.md) — o plano que implementa este roteamento de modos de execução
+- [Política de ativação paralela](parallel-activation-policy.md) — por que o gatilho caiu para ≥2 e passou a ser reavaliado por batch

@@ -51,20 +51,22 @@ review works compared to a commit-per-task workflow:
 
 ## Parallel batch execution (dispatch-parallel)
 
-By default this skill runs one implementer at a time. When `implement-and-evaluate`
-selects **dispatch-parallel** — 3+ tasks whose declared `[scope: …]` globs are
-pairwise-disjoint — a batch of those tasks runs concurrently instead. Disjoint
-scopes are what make this safe: no two implementers can write the same file, so
-there is no clobber and the merge-back is conflict-free by construction.
+When `implement-and-evaluate` selects **dispatch-parallel** — 2+ tasks whose declared
+`[scope: …]` globs are pairwise-disjoint — that batch runs concurrently; otherwise this
+skill runs one implementer at a time. Disjoint scopes are what make concurrency safe: no
+two implementers can write the same file, so there is no clobber and the merge-back is
+conflict-free by construction.
 
 The per-task loop (snapshot → dispatch → review) is unchanged; only the dispatch
 step fans out. Per batch:
 
-1. **Partition.** Run `node .specify/gates/validate-parallel-scope.mjs partition
+1. **Partition, once per batch.** Run `node .specify/gates/validate-parallel-scope.mjs partition
    specs/<feature>/tasks.md`. It groups the unchecked tasks into batches where every
    task's scope is disjoint from the others in its batch; tasks with absent or broad
    scope land in a batch of one (they run alone, exactly as sequential dispatch). Take
-   the next batch it reports.
+   the next batch it reports. Re-run it before every batch rather than reusing the first
+   grouping — the tasks just checked off leave the calculation, so the remaining ones can
+   regroup into a batch that was not available at the start.
 2. **Snapshot BASE.** `git add -A && git write-tree` → `BATCH_BASE`, exactly as the
    No-Commit Rule describes. One base for the whole batch.
 3. **Dispatch concurrently.** Extract each task's brief file, then issue all the
