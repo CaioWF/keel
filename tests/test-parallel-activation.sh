@@ -21,7 +21,7 @@ grep -qF "prefer inline" "$IE" && fail "the 'when in doubt, prefer inline' thumb
 assert_contains "$IE" "The mode is a property of the **batch**" "mode is scoped to the batch, not the feature"
 assert_contains "$IE" "Re-partition after every batch" "implement-and-evaluate re-decides per batch"
 assert_contains "$IE" "The partition runs at the top of EVERY iteration" "the loop step itself repeats the partition"
-assert_contains "$SDD" "Re-run it before every batch" "subagent-driven-development re-partitions too"
+assert_contains "$SDD" "one more free slot" "subagent-driven-development re-asks what may start as slots free up"
 
 # The rule has to be resident every turn, not only when the skill is invoked.
 assert_contains "$C" "Parallel is the default whenever the partition proves it" "CLAUDE.md carries the policy from turn one"

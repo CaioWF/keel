@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // File-scope partitioning and verification for dispatch-parallel (zero-dep, node: builtins only).
 //
-// Two modes:
+// Three modes:
 //
 //   partition <tasks.md>
 //     Reads the checklist lines from tasks.md, extracts the `[scope: glob, glob]` of each task and
@@ -10,6 +10,16 @@
 //     runs alone (batch of one). Prints the batches in order. Deterministic, informational
 //     (exit 0), except malformed scope → exit 1.
 //     Max batch size: env KEEL_PARALLEL_MAX (default 4).
+//
+//   next <tasks.md> [--in-flight "Task 1, Task 3"]
+//     Rolling-pool step: names the ONE task that may start right now, given what is already
+//     running. The frontier is the first task that is neither checked off nor in flight — it is
+//     never skipped over, so tasks still start in file order and a task that consumes an earlier
+//     one's output cannot overtake it. It starts only if its scope is disjoint from every
+//     in-flight scope and the pool has room (KEEL_PARALLEL_MAX); otherwise the answer is WAIT.
+//     A broad or absent scope starts only into an empty pool. Informational (exit 0);
+//     an in-flight label that is unknown or already checked off → exit 1 (the caller's view of
+//     the pool disagrees with tasks.md, and guessing which is right could double-dispatch).
 //
 //   check "<glob, glob>" <file>...
 //     Verifies that EVERY changed file matches at least one glob of the declared scope. Any
@@ -88,19 +98,22 @@ function parseTasks(md) {
       throw new Error(`malformed scope (missing ']') in: ${line.trim()}`);
     }
     const sm = text.match(/\[scope:\s*([^\]]*)\]/i);
-    tasks.push({ label, scope: sm ? parseScope(sm[1]) : [] });
+    const done = /^- \[[xX]\]/.test(line);
+    tasks.push({ label, scope: sm ? parseScope(sm[1]) : [], done });
   }
   return tasks;
 }
 
-function partition(tasksPath) {
+function readTasks(tasksPath) {
   let md;
   try { md = readFileSync(tasksPath, "utf8"); }
   catch { console.error(`✗ could not read ${tasksPath}`); process.exit(1); }
-
-  let tasks;
-  try { tasks = parseTasks(md); }
+  try { return parseTasks(md); }
   catch (e) { console.error(`✗ ${e.message}`); process.exit(1); }
+}
+
+function partition(tasksPath) {
+  const tasks = readTasks(tasksPath);
 
   if (!tasks.length) { console.log("No checklist tasks in tasks.md — nothing to partition."); process.exit(0); }
 
@@ -140,11 +153,53 @@ function check(scopeRaw, files) {
   process.exit(0);
 }
 
+// Rolling pool: which single task may start now, given what is in flight. The frontier is never
+// skipped — file order still governs what starts, so this never reorders work, it only removes the
+// batch barrier that made a finished task wait for its slowest sibling.
+function next(tasksPath, inFlightRaw) {
+  const tasks = readTasks(tasksPath);
+  if (!tasks.length) { console.log("No checklist tasks in tasks.md — nothing to start."); process.exit(0); }
+
+  const wanted = parseScope(inFlightRaw || "");
+  const byLabel = new Map(tasks.map((t) => [t.label.toLowerCase(), t]));
+  const inFlight = [];
+  for (const label of wanted) {
+    const t = byLabel.get(label.toLowerCase());
+    if (!t) { console.error(`✗ in-flight task not found in ${tasksPath}: ${label}`); process.exit(1); }
+    if (t.done) { console.error(`✗ ${label} is in flight but already checked off in ${tasksPath}`); process.exit(1); }
+    inFlight.push(t);
+  }
+
+  const running = new Set(inFlight.map((t) => t.label));
+  const frontier = tasks.find((t) => !t.done && !running.has(t.label));
+  if (!frontier) {
+    console.log(inFlight.length ? `POOL: draining — ${inFlight.length} in flight, nothing left to start` : "POOL: empty — every task is checked off");
+    process.exit(0);
+  }
+
+  const say = (verdict, why) => { console.log(`${verdict}: ${frontier.label} — ${why}`); process.exit(0); };
+  const scopeOf = (t) => (t.scope.length ? t.scope.join(", ") : "(no scope)");
+
+  if (inFlight.length >= MAX) say("WAIT", `pool full (${inFlight.length} in flight, max ${MAX})`);
+  if (isBroad(frontier.scope)) {
+    if (inFlight.length) say("WAIT", `broad or absent scope [${scopeOf(frontier)}] — runs alone, ${inFlight.length} still in flight`);
+    say("START", `[${scopeOf(frontier)}] — runs alone (broad or absent scope), pool is empty`);
+  }
+  const clash = inFlight.find((t) => scopesOverlap(t.scope, frontier.scope));
+  if (clash) say("WAIT", `scope [${scopeOf(frontier)}] overlaps ${clash.label} [${scopeOf(clash)}] in flight`);
+  say("START", `[${scopeOf(frontier)}] — disjoint from ${inFlight.length} in flight (${inFlight.map((t) => t.label).join(", ") || "none"})`);
+}
+
 const [mode, ...rest] = process.argv.slice(2);
 if (mode === "partition") partition(rest[0] || "tasks.md");
+else if (mode === "next") {
+  const i = rest.indexOf("--in-flight");
+  next(rest[0] || "tasks.md", i === -1 ? "" : rest[i + 1] || "");
+}
 else if (mode === "check") check(rest[0] || "", rest.slice(1));
 else {
   console.error("usage: validate-parallel-scope.mjs partition <tasks.md>");
+  console.error("       validate-parallel-scope.mjs next <tasks.md> [--in-flight \"Task 1, Task 3\"]");
   console.error("       validate-parallel-scope.mjs check \"<glob, glob>\" <file>...");
   process.exit(2);
 }

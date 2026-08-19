@@ -15,6 +15,7 @@
 * [Parallel feedback loop](parallel-feedback-loop.md) - The three channels a dispatched implementer was missing — mid-flight findings, scope correction back into tasks.md, and a depth cap — and why none of them needed new machinery
 * [Parallel work visibility](parallel-work-visibility.md) - Why keel-watch renders repo state instead of tailing agent logs, and why the tmux layout is a thin wrapper over a renderer that works without it
 * [Prose slop-guard](prose-slop-guard.md) - Why keel scans written prose for AI-writing tells with an advisory PostToolUse hook, why em-dash is not a rule, and why it warns instead of blocking
+* [Rolling pool](rolling-pool.md) - Why the fixed batch was a barrier that made fast tasks wait for slow siblings, and how the next mode fills slots without reordering work
 * [Ship-pack scoping](ship-pack-scoping.md) - Scope analysis for a ship pack covering post-integration lifecycle, including observability-and-instrumentation (included) and contract-deprecation (deferred)
 * [Skill anatomy audit](skill-anatomy-audit.md) - Audit of every keel skill against the official Agent Skills anatomy, the measured thresholds that decided the references/ convention, and the domain fan-out rule that replaced a made-up line count
 * [Verification contract](verification-contract.md) - Why each feature carries a contract.md mapping AC to proof/command/observable, who writes vs stamps it, and why the gate only warns
